@@ -64,7 +64,7 @@ main{max-width:1240px;margin:0 auto;padding:8px 16px 60px}
 .btn2{background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;color:inherit;text-decoration:none;display:inline-flex;align-items:center}
 .btn2.armed{border-color:var(--acc);color:var(--acc)}
 .mini{min-height:36px;padding:4px 10px;font-size:14px}
-input[type=text],input[type=date],input[type=time],input[type=number],input[type=password],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
+input[type=text],input[type=date],input[type=time],input[type=number],input[type=password],input[type=month],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
 textarea{min-height:80px;resize:vertical}
 label.ck{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
 label.ck input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--acc)}
@@ -111,6 +111,7 @@ details.blk .bd{padding:0 8px 12px 82px}
 .form .full{grid-column:1/-1}
 .form label{font-size:13px;color:var(--mut)}
 .bars .r{display:grid;grid-template-columns:9em minmax(0,1fr) 2em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bars.w .r{grid-template-columns:5em minmax(0,1fr) 7.5em}.bars.w b{text-align:right}
 .bars .b{height:12px;background:var(--acc);border-radius:6px}
 .wk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
 .wk .card{margin:0}
@@ -227,7 +228,7 @@ function padrao(){
  },
  marcos:[
   {id:"m1",titulo:"Consolidar as semanas do mês anterior",regra:"diautil",n:3,porque:"Junta os números semanais em uma visão do mês, sem detalhamento."},
-  {id:"m2",titulo:"Anexar o DRE do terceirizado e anotar 2 ou 3 observações",regra:"livre",n:0,porque:"O DRE é feito fora. Seu papel é só registrar o que chama atenção."},
+  {id:"m2",titulo:"Anexar o DRE do terceirizado e anotar 2 ou 3 observações",regra:"livre",n:0,porque:"O DRE é feito fora. Lance as linhas principais na aba Resultados (DRE) e registre o que chama atenção."},
   {id:"m3",titulo:"Apresentação de metas para os mecânicos",regra:"semana1",n:0,porque:"Metas claras no começo do mês, com o resultado do mês anterior."},
   {id:"m4",titulo:"Apresentação de metas para os vendedores",regra:"semana1",n:0,porque:"Vendas, conversão, ticket médio e pós-venda."},
   {id:"m5",titulo:"Apresentação para os sócios",regra:"semana2",n:0,porque:"Resultados da operação, metas e decisões a aprovar."},
@@ -242,7 +243,7 @@ function padrao(){
  ],
  colab:[colab("Allan","mecanico"),colab("Amarildo (Juninho)","mecanico"),colab("Augusto","mecanico"),colab("Osvaldo","mecanico"),colab("Rafael","mecanico"),colab("Rodolfo","mecanico"),colab("Guilherme","vendedor"),colab("Flávio","vendedor")],
  regras:{faixas:[{ate:10000,p:3.5},{ate:15000,p:4.5},{ate:20000,p:7.5},{ate:"",p:10}],metaInd:60000,bonus:200,metaLoja:400000,vendTxt:"5% à vista sem desconto · 2,5% parcelado sem desconto · 1% com desconto negociado pelo vendedor · 2,5% com desconto autorizado pelo dono · 1% empresas parceiras · pneus 1% em qualquer condição. Liberação depende do pós-venda em até 7 dias da entrega. Pagamento no mês seguinte ao da venda."},
- res:{},loja:{},agFeitos:{},
+ res:{},loja:{},agFeitos:{},dre:{},
  fixos:[],lembretes:[],checks:{},foco:{},prio:{},ajustes:{},diario:[],pend:[],dec:[],rev:{},mes:{}};
 }
 
@@ -255,12 +256,12 @@ function migrar(o){
  if(!o.v||o.v<2){const p=padrao();if(!s.marcos.some(m=>m.id==="m9"))s.marcos.splice(5,0,p.marcos[5])}
  s.v=2;return s;
 }
-try{const raw=localStorage.getItem(LKEY);if(raw)S=migrar(JSON.parse(raw))}catch(e){}
 const remoto = () => !!(SB_URL && SB_KEY);
+if(!remoto()){try{const raw=localStorage.getItem(LKEY);if(raw)S=migrar(JSON.parse(raw))}catch(e){}}
 function status(t){document.getElementById("status").innerHTML=t}
 const sair = () => sb?` <button data-x="sair">Sair</button>`:"";
 function save(){
- try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}
+ if(!remoto()){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}}
  if(sb&&uid){status("Salvando…");clearTimeout(timer);timer=setTimeout(async()=>{
   const {error}=await sb.from(TABELA).upsert({user_id:uid,dados:S,atualizado_em:new Date().toISOString()});
   status(error?"Erro ao salvar. Confira a internet.":"Tudo salvo"+sair())},700)}
@@ -314,7 +315,7 @@ const res = (mk,cid) => ((S.res[mk]=S.res[mk]||{})[cid]=S.res[mk][cid]||{});
 let eqMes = (()=>{const d=new Date();return d.getDate()<=7?mesMais(mesKey(d),-1):mesKey(d)})(), fichaId=null, apresId=null;
 
 /* ---------- navegação ---------- */
-const VIEWS=[["hoje","Hoje"],["agenda","Agenda"],["equipe","Equipe"],["semana","Semana"],["mes","Mês"],["diario","Diário de bordo"],["pendencias","Pendências"],["decisoes","Decisões"],["pessoal","Pessoal"],["rotina","Ajustar rotina"],["proximas","Próximas fases"]];
+const VIEWS=[["hoje","Hoje"],["agenda","Agenda"],["equipe","Equipe"],["semana","Semana"],["mes","Mês"],["dre","Resultados (DRE)"],["diario","Diário de bordo"],["pendencias","Pendências"],["decisoes","Decisões"],["pessoal","Pessoal"],["rotina","Ajustar rotina"],["proximas","Próximas fases"]];
 let view="hoje", semOff=0, filtroP="abertas";
 const abertos=new Set();
 function navHtml(){document.getElementById("nav").innerHTML=VIEWS.map(([k,t])=>`<a href="#${k}" class="${k===view?"on":""} ${k==="proximas"?"soon":""}">${t}</a>`).join("")}
@@ -478,6 +479,48 @@ function vApres(){
  </div>`;
 }
 
+
+/* ---------- resultados (DRE) ---------- */
+const DRE_L=[["receita","Receita bruta",0],["deducoes","Impostos e devoluções",1],["custosDiretos","Peças, pneus, óleo e serviços",1],["maoObra","Mão de obra produtiva",1],["opDiretos","Custos operacionais diretos",1],["pessoal","Pessoal de apoio e sócios",1],["adm","Administrativas e estruturais",1],["comerciais","Marketing e comerciais",1],["outras","Outras despesas operacionais",1],["financeiras","Tarifas e despesas financeiras",1],["naoOp","Não operacionais",1],["lucro","Lucro líquido",0]];
+const pct=(v,r)=>r?v/r*100:0;
+const fp=v=>v.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
+let dreSel=null;
+function alertasDre(a,b){
+ const out=[];if(!a||!b)return out;
+ const ra=num(a.receita),rb=num(b.receita);
+ if(ra&&rb){const dv=(rb-ra)/ra*100;if(dv<=-5)out.push(`Receita caiu ${fp(-dv)} (de ${din(ra)} para ${din(rb)}).`);if(dv>=5)out.push(`Receita subiu ${fp(dv)}.`)}
+ const ma=pct(num(a.lucro),ra),mb=pct(num(b.lucro),rb);if(ma-mb>=5)out.push(`Margem líquida caiu de ${fp(ma)} para ${fp(mb)}.`);
+ DRE_L.filter(l=>l[2]).forEach(([k,t])=>{const pa=pct(num(a[k]),ra),pb=pct(num(b[k]),rb);if(pb-pa>=2)out.push(`${t} subiu de ${fp(pa)} para ${fp(pb)} da receita (${din(num(b[k]))}).`)});
+ return out;
+}
+function confere(m){const calc=num(m.receita)-DRE_L.filter(l=>l[2]).reduce((s,[k])=>s+num(m[k]),0);return Math.abs(calc-num(m.lucro))<=10}
+function vDre(){
+ const ms=Object.keys(S.dre).sort(),ult=ms.slice(-6);
+ if(!dreSel||!S.dre[dreSel])dreSel=ms[ms.length-1]||null;
+ const imp=`<div class="card"><h2>Lançar ou importar</h2>
+ <form id="fDre" class="form"><label>Mês<input type="month" name="m" value="${esc(dreSel||mesKey(new Date()))}" required></label>${DRE_L.map(([k,t])=>`<label>${t}<input type="number" step="0.01" inputmode="decimal" name="${k}" value="${esc(dreSel&&S.dre[dreSel]?S.dre[dreSel][k]??"":"")}"></label>`).join("")}<button class="btn full">Salvar mês</button></form>
+ <details><summary>Colar dados prontos</summary><p class="sub">Cole aqui o bloco de dados que o Claude te passar.</p><textarea id="dreImp"></textarea><button class="btn2" data-x="dreImp" style="margin-top:8px">Importar</button><p class="sub" id="dreMsg"></p></details></div>`;
+ if(!ms.length)return `<p class="lead">Aqui ficam os resultados de cada mês, a partir do DRE que o contador manda. Lance só as linhas principais, ou cole os dados prontos.</p>${imp}`;
+ const L=S.dre[ult[ult.length-1]],P=ult.length>1?S.dre[ult[ult.length-2]]:null;
+ const mx=Math.max(...ult.map(m=>num(S.dre[m].receita)),1);
+ const al=alertasDre(P,L);
+ return `<div class="now"><p>${mesNome(ult[ult.length-1])}</p><h2>Lucro de ${din(L.lucro)} · margem de ${fp(pct(num(L.lucro),num(L.receita)))}</h2>${P?`<p>Mês anterior: ${din(P.lucro)} · margem de ${fp(pct(num(P.lucro),num(P.receita)))}</p>`:""}</div>
+ <div class="g2"><section>
+ <div class="card"><h2>Receita e lucro</h2>${ult.map(m=>{const d=S.dre[m];return `<p class="qd" style="color:var(--ink)">${mesNome(m)}</p><div class="bars w"><div class="r"><span>Receita</span><div><div class="b" style="width:${num(d.receita)/mx*100}%;background:var(--ink)"></div></div><b>${din(d.receita)}</b></div><div class="r"><span>Lucro</span><div><div class="b" style="width:${Math.max(0,num(d.lucro))/mx*100}%"></div></div><b>${din(d.lucro)}</b></div></div>`}).join("")}</div>
+ <div class="card"><h2>Comparativo</h2><p class="sub">Valor e quanto representa da receita bruta.</p><div class="scroll"><table><thead><tr><th>Linha</th>${ult.map(m=>`<th class="n">${esc(mesNome(m).split(" de ")[0])}</th>`).join("")}${P?"<th class=n>Variação</th>":""}</tr></thead><tbody>
+ ${DRE_L.map(([k,t,c])=>{const vL=num(L[k]),vP=P?num(P[k]):0,dv=P&&vP?(vL-vP)/Math.abs(vP)*100:null;const ruim=dv!==null&&(c?dv>=10:dv<=-10),bom=dv!==null&&(c?dv<=-10:dv>=10);
+  return `<tr${k==="lucro"||k==="receita"?' style="font-weight:700"':""}><td>${t}</td>${ult.map(m=>{const d=S.dre[m];return `<td class="n">${din(d[k])}<br><small class="empty">${k==="receita"?"":fp(pct(num(d[k]),num(d.receita)))}</small></td>`}).join("")}${P?`<td class="n ${ruim?"late":bom?"okt":""}">${dv===null?"—":(dv>0?"+":"")+fp(dv)}</td>`:""}</tr>`}).join("")}
+ </tbody></table></div></div></section>
+ <aside><div class="card"><h2>Pontos de atenção</h2>${al.length?`<ul class="list">${al.map(t=>`<li><span>${esc(t)}</span></li>`).join("")}</ul>`:`<p class="empty">${P?"Nada fora do normal em relação ao mês anterior.":"Lance mais um mês para comparar."}</p>`}
+ ${ult.filter(m=>!confere(S.dre[m])).map(m=>`<p class="warn">${mesNome(m)}: a soma das linhas não bate com o lucro. Confira com o contador.</p>`).join("")}</div>
+ <div class="card"><h2>Observações do mês</h2><select data-c="dreSel">${ms.map(m=>`<option value="${m}" ${m===dreSel?"selected":""}>${mesNome(m)}</option>`).join("")}</select>
+ <textarea data-c="dreObs" style="margin-top:8px" placeholder="2 ou 3 observações sobre o mês">${esc((S.dre[dreSel]||{}).obs||"")}</textarea>
+ <label class="sub" style="display:block;margin-top:8px">Link do arquivo do DRE (Google Drive)<input type="text" data-c="dreLink" value="${esc((S.dre[dreSel]||{}).link||"")}" placeholder="https://drive.google.com/..."></label>
+ ${(S.dre[dreSel]||{}).link&&/^https:\/\//.test(S.dre[dreSel].link)?`<p><a href="${esc(S.dre[dreSel].link)}" target="_blank" rel="noopener">Abrir o arquivo</a></p>`:""}
+ <button class="btn2 mini" data-x="dreDel" style="margin-top:8px">Excluir este mês</button></div>
+ ${imp}</aside></div>`;
+}
+
 /* ---------- semana, mês, diário, pendências, decisões, pessoal ---------- */
 function regraTxt(m){return {diautil:`Até o ${m.n}º dia útil`,semana1:"1ª semana do mês",semana2:"2ª semana do mês",dia:`Por volta do dia ${m.n}`,ultima:"Última semana do mês",livre:"Quando acontecer"}[m.regra]||""}
 function ativo(m,d){const dia=d.getDate(),fim=fimMes(d),wd=d.getDay();
@@ -581,7 +624,7 @@ function render(){
  navHtml();
  const m=document.getElementById("main");
  if(remoto()&&!uid){m.innerHTML=vLogin();return}
- m.innerHTML={hoje:vHoje,agenda:vAgenda,equipe:vEquipe,semana:vSemana,mes:vMes,diario:vDiario,pendencias:vPend,decisoes:vDec,pessoal:vPessoal,rotina:vRotina,proximas:vProx}[view]();
+ m.innerHTML={hoje:vHoje,agenda:vAgenda,equipe:vEquipe,semana:vSemana,mes:vMes,dre:vDre,diario:vDiario,pendencias:vPend,decisoes:vDec,pessoal:vPessoal,rotina:vRotina,proximas:vProx}[view]();
 }
 function vLogin(){return `<div class="card" style="max-width:420px;margin:24px auto"><h2>Entrar</h2><form id="fLogin" class="form"><input class="full" type="text" name="e" placeholder="E-mail" autocomplete="username" required><input class="full" type="password" name="s" placeholder="Senha" autocomplete="current-password" required><button class="btn full">Entrar</button></form><p class="warn" id="lErr"></p></div>`}
 
@@ -591,7 +634,7 @@ const hojeK=()=>ymd(new Date());
 M.addEventListener("toggle",e=>{const t=e.target;if(t.matches&&t.matches("details.blk[data-b]")){t.open?abertos.add(t.dataset.b):abertos.delete(t.dataset.b)}},true);
 document.addEventListener("click",async e=>{
  const t=e.target.closest("[data-x]");if(!t)return;const x=t.dataset.x,k=hojeK();
- if(x==="sair"){await sb.auth.signOut();uid=null;render();return}
+ if(x==="sair"){await sb.auth.signOut();uid=null;S=padrao();render();return}
  if(x==="ajAbre"){const f=document.getElementById("aj-"+t.dataset.b);f.hidden=!f.hidden;return}
  if(x==="imprimir"){try{window.print()}catch(err){}document.getElementById("msgPr").textContent="Se nada abriu, use a versão publicada da Pardal: lá o botão gera o PDF.";return}
  if(x==="pular"){(S.ajustes[k]=S.ajustes[k]||{})[t.dataset.b]={pular:true}}
@@ -610,6 +653,8 @@ document.addEventListener("click",async e=>{
   if(x==="del")S[t.dataset.l]=S[t.dataset.l].filter(i=>i.id!==t.dataset.id);
   if(x==="delColab"){S.colab=S.colab.filter(c=>c.id!==t.dataset.id);fichaId=null}
   if(x==="delNota"){const c=S.colab.find(c=>c.id===fichaId);c.notas=c.notas.filter(n=>n.id!==t.dataset.id)}}
+ if(x==="dreImp"){try{const o=JSON.parse(document.getElementById("dreImp").value);let n=0;Object.entries(o).forEach(([mk,d])=>{if(!/^\d{4}-\d{2}$/.test(mk)||typeof d!=="object")return;const r=S.dre[mk]||{};DRE_L.forEach(([k])=>{if(d[k]!==undefined)r[k]=Number(d[k])||0});S.dre[mk]=r;n++});if(!n)throw 0;dreSel=null}catch(err){document.getElementById("dreMsg").textContent="Esses dados não estão no formato certo.";return}}
+ if(x==="dreDel"){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmar?";return}delete S.dre[dreSel];dreSel=null}
  if(x==="novoBloco"){S.blocos.push({id:id(),inicio:"16:30",fim:"17:00",titulo:"Novo bloco",cat:"gestao",dias:[...SEG_SEX],itens:[],porque:""})}
  if(x==="novoMarco"){S.marcos.push({id:id(),titulo:"Novo marco",regra:"livre",n:0,porque:""})}
  if(x==="restaurar"){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmar? Seus registros ficam, só a rotina volta ao modelo";return}
@@ -633,6 +678,8 @@ M.addEventListener("change",e=>{
  if(c==="faixa"){S.regras.faixas[+t.dataset.i][t.dataset.k]=t.value;save();return}
  if(c==="regra"){S.regras[t.dataset.k]=t.value;save();return}
  if(c==="col"){const col=S.colab.find(x=>x.id===fichaId);col[t.dataset.k]=t.value;save();if(t.tagName==="SELECT")render();return}
+ if(c==="dreSel"){dreSel=t.value;render();return}
+ if(c==="dreObs"||c==="dreLink"){(S.dre[dreSel]=S.dre[dreSel]||{})[c==="dreObs"?"obs":"link"]=t.value.trim();save();if(c==="dreLink")render();return}
  if(c==="rb"){const b=S.blocos.find(b=>b.id===t.dataset.b);b[t.dataset.k]=t.dataset.k==="itens"?t.value.split("\n").map(s=>s.trim()).filter(Boolean):t.value;save();return}
  if(c==="rbd"){const b=S.blocos.find(b=>b.id===t.dataset.b);const v=+t.value;b.dias=t.checked?[...new Set([...b.dias,v])]:b.dias.filter(i=>i!==v);save();return}
  if(c==="rs"){const s=S.semana[t.dataset.d];s[t.dataset.k]=t.dataset.k==="itens"?t.value.split("\n").map(s=>s.trim()).filter(Boolean):t.value;save();return}
@@ -647,6 +694,7 @@ M.addEventListener("submit",async e=>{
  else if(f.id==="fDec"){S.dec.push({id:id(),decisao:v("t"),quem:v("q"),data:v("d")||k,obs:v("o")})}
  else if(f.id==="fAg"){S.agenda.push({id:id(),titulo:v("t"),cat:v("c"),rec:v("r"),data:v("d")||k,hora:v("h"),aviso:Number(v("a"))||0,obs:v("o")})}
  else if(f.id==="fColab"){S.colab.push({id:id(),nome:v("n"),funcao:v("f"),admissao:"",aniversario:"",ferias:"",metas:"",notas:[]})}
+ else if(f.id==="fDre"){const mk=v("m");const o=S.dre[mk]||{};DRE_L.forEach(([k])=>{const x=v(k);o[k]=x===""?0:Number(x)});S.dre[mk]=o;dreSel=mk}
  else if(f.id==="fNota"){S.colab.find(c=>c.id===fichaId).notas.push({id:id(),data:k,texto:v("t")})}
  else if(f.id==="fFixo"){const dias=fd.getAll("d").map(Number);if(!dias.length){alertar(f,"Marque pelo menos um dia.");return}S.fixos.push({id:id(),titulo:v("t"),dias,inicio:v("i"),fim:v("f")})}
  else if(f.id==="fLogin"){const {data,error}=await sb.auth.signInWithPassword({email:v("e"),password:fd.get("s")});if(error){document.getElementById("lErr").textContent="E-mail ou senha incorretos.";return}await carregar(data.user.id);return}
@@ -664,7 +712,7 @@ async function carregar(u){
 }
 function iniciarRemoto(){
  const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js";
- s.onload=async()=>{sb=window.supabase.createClient(SB_URL,SB_KEY);const {data}=await sb.auth.getSession();if(data.session)await carregar(data.session.user.id);else render()};
+ s.onload=async()=>{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:"hub-gestao-auth",persistSession:true}});const {data}=await sb.auth.getSession();if(data.session)await carregar(data.session.user.id);else render()};
  s.onerror=()=>status("Sem conexão com o banco.");document.head.append(s);
 }
 rota();
