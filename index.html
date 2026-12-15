@@ -259,7 +259,8 @@ function migrar(o){
 const remoto = () => !!(SB_URL && SB_KEY);
 if(!remoto()){try{const raw=localStorage.getItem(LKEY);if(raw)S=migrar(JSON.parse(raw))}catch(e){}}
 function status(t){document.getElementById("status").innerHTML=t}
-const sair = () => sb?` <button data-x="sair">Sair</button>`:"";
+let mail="";
+const sair = () => sb?` · ${esc(mail)} <button data-x="sair">Sair</button>`:"";
 function save(){
  if(!remoto()){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}}
  if(sb&&uid){status("Salvando…");clearTimeout(timer);timer=setTimeout(async()=>{
@@ -730,7 +731,7 @@ M.addEventListener("submit",async e=>{
  else if(f.id==="fDec"){S.dec.push({id:id(),decisao:v("t"),quem:v("q"),data:v("d")||k,obs:v("o")})}
  else if(f.id==="fAg"){S.agenda.push({id:id(),titulo:v("t"),cat:v("c"),rec:v("r"),data:v("d")||k,hora:v("h"),aviso:Number(v("a"))||0,obs:v("o")})}
  else if(f.id==="fColab"){S.colab.push({id:id(),nome:v("n"),funcao:v("f"),admissao:"",aniversario:"",ferias:"",metas:"",notas:[]})}
- else if(f.id==="fPed"){const b=f.querySelector("button");b.disabled=true;const row={autor:uid,autor_nome:"Gabi",para:"administrativo",tipo:v("tipo"),titulo:v("t").slice(0,120),detalhe:v("d")||null,valor:v("v")===""?null:Number(v("v")),vence_em:v("venc")||null,urgente:!!fd.get("u")};const {error}=await sb.from("adm_demandas").insert(row);b.disabled=false;if(error){document.getElementById("pedMsg").textContent="Não consegui enviar. Confira a internet e tente de novo.";return}pedidos=null;render();return}
+ else if(f.id==="fPed"){const b=f.querySelector("button");b.disabled=true;const row={autor:uid,autor_nome:"Gabi",para:"administrativo",tipo:v("tipo"),titulo:v("t").slice(0,120),detalhe:v("d")||null,valor:v("v")===""?null:Number(v("v")),vence_em:v("venc")||null,urgente:!!fd.get("u")};const {error}=await sb.from("adm_demandas").insert(row);b.disabled=false;if(error){document.getElementById("pedMsg").textContent=(error.code==="42501"||/row-level/i.test(error.message||""))?`O login ${mail} não tem acesso ao administrativo da Nathany. Toque em Sair, no topo, e entre com o seu e-mail.`:"Não consegui enviar: "+(error.message||"confira a internet e tente de novo.");return}pedidos=null;render();return}
  else if(f.id==="fDre"){const mk=v("m");const o=S.dre[mk]||{};DRE_L.forEach(([k])=>{const x=v(k);o[k]=x===""?0:Number(x)});S.dre[mk]=o;dreSel=mk}
  else if(f.id==="fNota"){S.colab.find(c=>c.id===fichaId).notas.push({id:id(),data:k,texto:v("t")})}
  else if(f.id==="fFixo"){const dias=fd.getAll("d").map(Number);if(!dias.length){alertar(f,"Marque pelo menos um dia.");return}S.fixos.push({id:id(),titulo:v("t"),dias,inicio:v("i"),fim:v("f")})}
@@ -742,7 +743,7 @@ function alertar(f,txt){let p=f.querySelector(".warn");if(!p){p=document.createE
 
 /* ---------- banco ---------- */
 async function carregar(u){
- uid=u;status("Carregando…");
+ uid=u;status("Carregando…");try{const {data:ud}=await sb.auth.getUser();mail=(ud&&ud.user&&ud.user.email)||""}catch(e){}
  const {data,error}=await sb.from(TABELA).select("dados").eq("user_id",u).maybeSingle();
  if(error){status("Erro ao carregar. Confira se o banco foi instalado.");return}
  if(data&&data.dados&&data.dados.v){S=migrar(data.dados)}else{save()}
