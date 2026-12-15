@@ -315,7 +315,7 @@ const res = (mk,cid) => ((S.res[mk]=S.res[mk]||{})[cid]=S.res[mk][cid]||{});
 let eqMes = (()=>{const d=new Date();return d.getDate()<=7?mesMais(mesKey(d),-1):mesKey(d)})(), fichaId=null, apresId=null;
 
 /* ---------- navegação ---------- */
-const VIEWS=[["hoje","Hoje"],["agenda","Agenda"],["equipe","Equipe"],["semana","Semana"],["mes","Mês"],["dre","Resultados (DRE)"],["diario","Diário de bordo"],["pendencias","Pendências"],["decisoes","Decisões"],["pessoal","Pessoal"],["rotina","Ajustar rotina"],["proximas","Próximas fases"]];
+const VIEWS=[["hoje","Hoje"],["agenda","Agenda"],["equipe","Equipe"],["pedidos","Pedidos à Nathany"],["semana","Semana"],["mes","Mês"],["dre","Resultados (DRE)"],["diario","Diário de bordo"],["pendencias","Pendências"],["decisoes","Decisões"],["pessoal","Pessoal"],["rotina","Ajustar rotina"],["proximas","Próximas fases"]];
 let view="hoje", semOff=0, filtroP="abertas";
 const abertos=new Set();
 function navHtml(){document.getElementById("nav").innerHTML=VIEWS.map(([k,t])=>`<a href="#${k}" class="${k===view?"on":""} ${k==="proximas"?"soon":""}">${t}</a>`).join("")}
@@ -375,6 +375,7 @@ function vHoje(){
   ${ch.prox.length||ch.pend.some(p=>p.prazo>=k)?`<p class="qd">Próximos dias</p>${ch.prox.map(o=>linhaAg(o)).join("")}${ch.pend.filter(p=>p.prazo>=k).map(p=>`<div class="ag"><span></span><span>${esc(p.titulo)}<small>Pendência · ${quando(p.prazo)}${p.tipo==="delegada"?" · cobrar de "+esc(p.resp):""}</small></span><button class="btn2 mini" data-x="pFeita" data-id="${p.id}">Feita</button></div>`).join("")}`:""}
   ${!ch.atras.length&&!ch.prox.length&&!ch.pend.length?`<p class="empty">Nada nos próximos 7 dias.</p>`:""}
   <p style="margin:10px 0 0"><a class="btn2 mini" href="#agenda">Abrir agenda</a></p></div>
+ ${sb&&uid?(()=>{if(pedidos===null)carregarPedidos();const ab=(pedidos||[]).filter(d=>d.status!=="resolvida"),resp=ab.filter(d=>d.resposta).length;return `<div class="card"><h2>Pedidos à Nathany</h2><p class="sub" style="margin:0 0 8px">${ab.length} em aberto${resp?` · ${resp} com resposta dela`:""}</p><a class="btn2 mini" href="#pedidos">Abrir pedidos</a></div>`})():""}
  <div class="card"><h2>Registrar no diário</h2><p class="sub">Resolveu algo? Anote em uma linha.</p>
   <form id="fDiarioR" class="form"><input class="full" type="text" name="t" placeholder="Ex.: negociei o prazo com o fornecedor de peças" required><select name="c">${DIARIO_CATS.map(x=>`<option>${x}</option>`).join("")}</select><button class="btn">Registrar</button></form>
   <p class="sub">${S.diario.filter(x=>x.data===k).length} registro(s) hoje.</p></div></div>
@@ -479,6 +480,38 @@ function vApres(){
  </div>`;
 }
 
+
+
+/* ---------- pedidos para a Nathany (espaço Demandas do administrativo) ---------- */
+const PED_T={pagamento:"Pagamento",funcionario:"Funcionário",dia:"Dia a dia",outro:"Outro"};
+let pedidos=null,pedErr="",pedCarregando=false;
+async function carregarPedidos(){
+ if(!sb||!uid||pedCarregando)return;pedCarregando=true;
+ const {data,error}=await sb.from("adm_demandas").select("*").eq("para","administrativo").eq("autor",uid).order("criado_em",{ascending:false}).limit(200);
+ pedCarregando=false;pedErr=error?"Não consegui ler os pedidos. Confira a internet ou se o seu acesso ao administrativo está ativo.":"";
+ pedidos=error?(pedidos||[]):data;if(view==="pedidos"||view==="hoje")render();
+}
+const pedStatus=d=>d.status==="resolvida"?'<span class="tag sim">Feito</span>':d.status==="vista"?'<span class="tag nao" style="background:#2d5bd8;color:#fff">Vista</span>':'<span class="tag nao">Enviado</span>';
+function vPedidos(){
+ if(!sb||!uid)return `<p class="lead">Os pedidos vão direto para o espaço Demandas do administrativo da Nathany. Esta parte só funciona na versão publicada, com o seu login.</p>`;
+ if(pedidos===null){carregarPedidos();return `<p class="empty">Carregando os pedidos…</p>`}
+ const ab=pedidos.filter(d=>d.status!=="resolvida"),fe=pedidos.filter(d=>d.status==="resolvida");
+ const k=ymd(new Date());
+ const card=d=>`<li><span>${d.urgente?'<b class="late">Urgente · </b>':""}${esc(d.titulo)} ${pedStatus(d)}<small>${PED_T[d.tipo]||""} · enviado ${br(String(d.criado_em).slice(0,10))}${d.valor!=null?" · "+Number(d.valor).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):""}${d.vence_em?` · <span class="${d.status!=="resolvida"&&d.vence_em<k?"late":""}">vence ${br(d.vence_em)}</span>`:""}</small>${d.detalhe?`<small>${esc(d.detalhe)}</small>`:""}${d.resposta?`<small style="color:var(--ink)"><b>Nathany:</b> ${esc(d.resposta)}</small>`:""}</span>
+ <div class="row">${d.status==="aberta"?`<button class="btn2 mini" data-x="pedDel" data-id="${d.id}">Apagar</button>`:""}${d.status==="resolvida"?`<button class="btn2 mini" data-x="pedReabre" data-id="${d.id}">Reabrir</button>`:""}</div></li>`;
+ return `<p class="lead">O que você pedir aqui cai direto no espaço <b>Demandas</b> do administrativo da Nathany. Quando ela marcar como vista, responder ou resolver, aparece aqui.</p>
+ ${pedErr?`<p class="warn">${esc(pedErr)}</p>`:""}
+ <div class="g2"><section><div class="card"><h2>Em aberto (${ab.length})</h2>${ab.length?`<ul class="list">${ab.map(card).join("")}</ul>`:`<p class="empty">Nenhum pedido em aberto.</p>`}<p style="margin:10px 0 0"><button class="btn2 mini" data-x="pedAtualiza">Atualizar</button></p></div>
+ <details class="card"><summary><b>Feitos (${fe.length})</b></summary>${fe.length?`<ul class="list">${fe.map(card).join("")}</ul>`:`<p class="empty">Nada ainda.</p>`}</details></section>
+ <aside><div class="card"><h2>Novo pedido</h2><form id="fPed" class="form">
+ <label>Tipo<select name="tipo">${Object.entries(PED_T).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>
+ <label class="full">O que você precisa<input type="text" name="t" maxlength="120" required placeholder="Ex.: Pagar o boleto da energia"></label>
+ <label class="full">Detalhes (opcional)<textarea name="d"></textarea></label>
+ <label>Valor (opcional)<input type="number" step="0.01" inputmode="decimal" name="v"></label>
+ <label>Vencimento ou prazo (opcional)<input type="date" name="venc"></label>
+ <label class="ck full"><input type="checkbox" name="u"><span>Urgente</span></label>
+ <button class="btn full">Enviar para a Nathany</button></form><p class="sub" id="pedMsg"></p></div></aside></div>`;
+}
 
 /* ---------- resultados (DRE) ---------- */
 const DRE_L=[["receita","Receita bruta",0],["deducoes","Impostos e devoluções",1],["custosDiretos","Peças, pneus, óleo e serviços",1],["maoObra","Mão de obra produtiva",1],["opDiretos","Custos operacionais diretos",1],["pessoal","Pessoal de apoio e sócios",1],["adm","Administrativas e estruturais",1],["comerciais","Marketing e comerciais",1],["outras","Outras despesas operacionais",1],["financeiras","Tarifas e despesas financeiras",1],["naoOp","Não operacionais",1],["lucro","Lucro líquido",0]];
@@ -624,7 +657,7 @@ function render(){
  navHtml();
  const m=document.getElementById("main");
  if(remoto()&&!uid){m.innerHTML=vLogin();return}
- m.innerHTML={hoje:vHoje,agenda:vAgenda,equipe:vEquipe,semana:vSemana,mes:vMes,dre:vDre,diario:vDiario,pendencias:vPend,decisoes:vDec,pessoal:vPessoal,rotina:vRotina,proximas:vProx}[view]();
+ m.innerHTML={hoje:vHoje,agenda:vAgenda,equipe:vEquipe,pedidos:vPedidos,semana:vSemana,mes:vMes,dre:vDre,diario:vDiario,pendencias:vPend,decisoes:vDec,pessoal:vPessoal,rotina:vRotina,proximas:vProx}[view]();
 }
 function vLogin(){return `<div class="card" style="max-width:420px;margin:24px auto"><h2>Entrar</h2><form id="fLogin" class="form"><input class="full" type="text" name="e" placeholder="E-mail" autocomplete="username" required><input class="full" type="password" name="s" placeholder="Senha" autocomplete="current-password" required><button class="btn full">Entrar</button></form><p class="warn" id="lErr"></p></div>`}
 
@@ -634,7 +667,7 @@ const hojeK=()=>ymd(new Date());
 M.addEventListener("toggle",e=>{const t=e.target;if(t.matches&&t.matches("details.blk[data-b]")){t.open?abertos.add(t.dataset.b):abertos.delete(t.dataset.b)}},true);
 document.addEventListener("click",async e=>{
  const t=e.target.closest("[data-x]");if(!t)return;const x=t.dataset.x,k=hojeK();
- if(x==="sair"){await sb.auth.signOut();uid=null;S=padrao();render();return}
+ if(x==="sair"){await sb.auth.signOut();uid=null;S=padrao();pedidos=null;render();return}
  if(x==="ajAbre"){const f=document.getElementById("aj-"+t.dataset.b);f.hidden=!f.hidden;return}
  if(x==="imprimir"){try{window.print()}catch(err){}document.getElementById("msgPr").textContent="Se nada abriu, use a versão publicada da Pardal: lá o botão gera o PDF.";return}
  if(x==="pular"){(S.ajustes[k]=S.ajustes[k]||{})[t.dataset.b]={pular:true}}
@@ -653,6 +686,9 @@ document.addEventListener("click",async e=>{
   if(x==="del")S[t.dataset.l]=S[t.dataset.l].filter(i=>i.id!==t.dataset.id);
   if(x==="delColab"){S.colab=S.colab.filter(c=>c.id!==t.dataset.id);fichaId=null}
   if(x==="delNota"){const c=S.colab.find(c=>c.id===fichaId);c.notas=c.notas.filter(n=>n.id!==t.dataset.id)}}
+ if(x==="pedAtualiza"){pedidos=null;render();return}
+ if(x==="pedDel"){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmar?";return}const {error}=await sb.from("adm_demandas").delete().eq("id",+t.dataset.id);if(error){alert0("Não consegui apagar.");return}pedidos=null;render();return}
+ if(x==="pedReabre"){await sb.from("adm_demandas").update({status:"aberta",resolvido_em:null}).eq("id",+t.dataset.id);pedidos=null;render();return}
  if(x==="dreImp"){try{const o=JSON.parse(document.getElementById("dreImp").value);let n=0;Object.entries(o).forEach(([mk,d])=>{if(!/^\d{4}-\d{2}$/.test(mk)||typeof d!=="object")return;const r=S.dre[mk]||{};DRE_L.forEach(([k])=>{if(d[k]!==undefined)r[k]=Number(d[k])||0});S.dre[mk]=r;n++});if(!n)throw 0;dreSel=null}catch(err){document.getElementById("dreMsg").textContent="Esses dados não estão no formato certo.";return}}
  if(x==="dreDel"){if(!t.classList.contains("armed")){t.classList.add("armed");t.textContent="Confirmar?";return}delete S.dre[dreSel];dreSel=null}
  if(x==="novoBloco"){S.blocos.push({id:id(),inicio:"16:30",fim:"17:00",titulo:"Novo bloco",cat:"gestao",dias:[...SEG_SEX],itens:[],porque:""})}
@@ -694,12 +730,14 @@ M.addEventListener("submit",async e=>{
  else if(f.id==="fDec"){S.dec.push({id:id(),decisao:v("t"),quem:v("q"),data:v("d")||k,obs:v("o")})}
  else if(f.id==="fAg"){S.agenda.push({id:id(),titulo:v("t"),cat:v("c"),rec:v("r"),data:v("d")||k,hora:v("h"),aviso:Number(v("a"))||0,obs:v("o")})}
  else if(f.id==="fColab"){S.colab.push({id:id(),nome:v("n"),funcao:v("f"),admissao:"",aniversario:"",ferias:"",metas:"",notas:[]})}
+ else if(f.id==="fPed"){const b=f.querySelector("button");b.disabled=true;const row={autor:uid,autor_nome:"Gabi",para:"administrativo",tipo:v("tipo"),titulo:v("t").slice(0,120),detalhe:v("d")||null,valor:v("v")===""?null:Number(v("v")),vence_em:v("venc")||null,urgente:!!fd.get("u")};const {error}=await sb.from("adm_demandas").insert(row);b.disabled=false;if(error){document.getElementById("pedMsg").textContent="Não consegui enviar. Confira a internet e tente de novo.";return}pedidos=null;render();return}
  else if(f.id==="fDre"){const mk=v("m");const o=S.dre[mk]||{};DRE_L.forEach(([k])=>{const x=v(k);o[k]=x===""?0:Number(x)});S.dre[mk]=o;dreSel=mk}
  else if(f.id==="fNota"){S.colab.find(c=>c.id===fichaId).notas.push({id:id(),data:k,texto:v("t")})}
  else if(f.id==="fFixo"){const dias=fd.getAll("d").map(Number);if(!dias.length){alertar(f,"Marque pelo menos um dia.");return}S.fixos.push({id:id(),titulo:v("t"),dias,inicio:v("i"),fim:v("f")})}
  else if(f.id==="fLogin"){const {data,error}=await sb.auth.signInWithPassword({email:v("e"),password:fd.get("s")});if(error){document.getElementById("lErr").textContent="E-mail ou senha incorretos.";return}await carregar(data.user.id);return}
  save();render();
 });
+function alert0(t){const m=document.getElementById("pedMsg");if(m)m.textContent=t}
 function alertar(f,txt){let p=f.querySelector(".warn");if(!p){p=document.createElement("p");p.className="warn full";f.append(p)}p.textContent=txt}
 
 /* ---------- banco ---------- */
